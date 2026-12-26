@@ -23,7 +23,26 @@ import type { Env } from "./auth.js";
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.get("/", (c) => c.text("Google Health MCP server is running. See README for setup."));
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font:16px/1.6 system-ui;max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>${title}</h1>${body}</body></html>`;
+
+app.get("/", (c) =>
+  c.html(
+    page(
+      "my-health",
+      `<p>A private, personal app. It lets its owner read their own step and activity data from Google Health in their own AI assistant and dashboard. It is not offered to anyone else.</p><p><a href="/privacy">Privacy policy</a></p>`,
+    ),
+  ),
+);
+
+app.get("/privacy", (c) =>
+  c.html(
+    page(
+      "my-health privacy policy",
+      `<p>my-health is used only by its owner, with their own Google account.</p><ul><li><b>What it reads:</b> activity and fitness data from Google Health, such as daily steps. Access is read-only.</li><li><b>Why:</b> to show the owner their own data in their AI assistant (Claude) and personal dashboard.</li><li><b>What it stores:</b> the Google access tokens needed to read the data, in the owner's Cloudflare account. The server does not store the health data itself.</li><li><b>Sharing:</b> data goes only to the owner's own AI assistant and dashboard. It is not sold or used for advertising.</li><li><b>Stopping access:</b> the owner can remove access at any time at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li></ul>`,
+    ),
+  ),
+);
 
 app.all("/mcp/:userId/:secret", async (c) => {
   const userId = c.req.param("userId");
