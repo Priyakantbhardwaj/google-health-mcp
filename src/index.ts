@@ -18,7 +18,10 @@
 import { Hono } from "hono";
 import { StreamableHTTPTransport } from "@hono/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { registerTools } from "./tools.js";
+import { getDailyRollUp } from "./google-health-client.js";
+import { DataType } from "./data-types.js";
 import type { Env } from "./auth.js";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -69,5 +72,17 @@ app.all("/mcp/:userId/:secret", async (c) => {
   await server.connect(transport);
   return transport.handleRequest(c);
 });
+
+/**
+ * A private door for the owner's own website. It has no web address: only a Worker in the same
+ * Cloudflare account that is bound to it by name can call it. It returns daily steps and nothing else.
+ */
+export class HealthSite extends WorkerEntrypoint<Env> {
+  async steps(userId: string, startDate: string, endDate: string): Promise<unknown> {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (!/^[a-zA-Z0-9_-]+$/.test(userId) || !day.test(startDate) || !day.test(endDate)) throw new Error("Bad request");
+    return getDailyRollUp(this.env, userId, DataType.steps, startDate, endDate);
+  }
+}
 
 export default app;
